@@ -59,7 +59,7 @@ jobs:
           if (-not (Test-Path $iscc)) {
             choco install innosetup -y --no-progress
           }
-          & $iscc /F"BClick-Setup-v${{ steps.meta.outputs.version }}" "installer\BClick.iss"
+          & $iscc /DMyAppVersion=${{ steps.meta.outputs.version }} /F"BClick-Setup-v${{ steps.meta.outputs.version }}" "installer\BClick.iss"
 
       - name: Package Portable Editions
         shell: pwsh

@@ -2,7 +2,9 @@
 ; Built with Inno Setup 6
 
 #define MyAppName "BClick"
-#define MyAppVersion "2.4.0"
+#ifndef MyAppVersion
+  #define MyAppVersion "2.4.3"
+#endif
 #define MyAppPublisher "Bomboo Galway"
 #define MyAppURL "https://bomboogalway.com"
 #define MyAppExeName "BClick.exe"
@@ -76,6 +78,106 @@ Filename: "netsh"; Parameters: "advfirewall firewall delete rule name=""BClick L
 Filename: "schtasks"; Parameters: "/Delete /TN ""BClick AutoStart"" /F"; Flags: runhidden; RunOnceId: "RemoveBClickAutoStart"
 
 [Code]
+var
+  ExistingVersion: String;
+  IsAutoUpgrade: Boolean;
+
+function ParseVersionPart(var S: String): Integer;
+var
+  P: Integer;
+  Part: String;
+begin
+  P := Pos('.', S);
+  if P > 0 then
+  begin
+    Part := Copy(S, 1, P - 1);
+    Delete(S, 1, P);
+  end
+  else
+  begin
+    Part := S;
+    S := '';
+  end;
+  Result := StrToIntDef(Part, 0);
+end;
+
+// Returns >0 if V1 > V2, 0 if equal, <0 if V1 < V2
+function CompareVersions(V1, V2: String): Integer;
+var
+  A, B, I: Integer;
+begin
+  Result := 0;
+  for I := 1 to 4 do
+  begin
+    A := ParseVersionPart(V1);
+    B := ParseVersionPart(V2);
+    if A <> B then
+    begin
+      if A > B then Result := 1 else Result := -1;
+      Exit;
+    end;
+  end;
+end;
+
+function GetInstalledVersion(var Ver: String): Boolean;
+var
+  SubKey: String;
+begin
+  SubKey := 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{B1C14E20-8F5A-4B9E-A3D1-9C2F7BClick240}_is1';
+  Result := False;
+  if IsWin64 and RegQueryStringValue(HKLM64, SubKey, 'DisplayVersion', Ver) then
+    Result := True
+  else if RegQueryStringValue(HKLM32, SubKey, 'DisplayVersion', Ver) then
+    Result := True
+  else if RegQueryStringValue(HKCU, SubKey, 'DisplayVersion', Ver) then
+    Result := True;
+end;
+
+function InitializeSetup(): Boolean;
+var
+  Cmp: Integer;
+  PromptMsg: String;
+begin
+  Result := True;
+  IsAutoUpgrade := False;
+  ExistingVersion := '';
+
+  if GetInstalledVersion(ExistingVersion) then
+  begin
+    Cmp := CompareVersions('{#MyAppVersion}', ExistingVersion);
+    if Cmp > 0 then
+    begin
+      // Installer is newer than installed version -> always overwrite automatically
+      IsAutoUpgrade := True;
+      Result := True;
+    end
+    else
+    begin
+      // Same or older version is being installed -> ask user whether to overwrite or stop
+      if Cmp = 0 then
+        PromptMsg := 'BClick v' + ExistingVersion + ' is already installed on this computer.' + #13#10 + #13#10 +
+                     'Do you want to overwrite the existing installation?' + #13#10 +
+                     'Click Yes to overwrite, or No to stop setup.'
+      else
+        PromptMsg := 'A newer version of BClick (v' + ExistingVersion + ') is already installed on this computer.' + #13#10 + #13#10 +
+                     'Do you want to overwrite it with v{#MyAppVersion}?' + #13#10 +
+                     'Click Yes to overwrite, or No to stop setup.';
+
+      if MsgBox(PromptMsg, mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDNO then
+        Result := False;
+    end;
+  end;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+begin
+  // Gracefully close any running BClick.exe so overwrite/upgrade never fails on a locked file
+  Exec('taskkill.exe', '/F /IM {#MyAppExeName}', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Result := '';
+end;
+
 function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo,
   MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
 var
@@ -85,6 +187,10 @@ begin
     ArchText := 'Detected System Architecture:' + NewLine + Space + '64-bit Windows (installing BClick x64)'
   else
     ArchText := 'Detected System Architecture:' + NewLine + Space + '32-bit Windows (installing BClick x86)';
+
+  if IsAutoUpgrade then
+    ArchText := ArchText + NewLine + NewLine + 'Upgrade Mode:' + NewLine + Space +
+      'Updating existing BClick v' + ExistingVersion + ' -> v{#MyAppVersion} (automatic overwrite)';
 
   Result := ArchText + NewLine + NewLine;
   if MemoDirInfo <> '' then
