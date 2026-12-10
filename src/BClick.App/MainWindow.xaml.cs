@@ -763,6 +763,107 @@ public partial class MainWindow : Window
             Win32Native.TriggerScreenSaver();
     }
 
+    private void OnUninstallAppClick(object sender, RoutedEventArgs e)
+    {
+        string baseDir = AppContext.BaseDirectory;
+        string uninstaller = Path.Combine(baseDir, "unins000.exe");
+
+        if (File.Exists(uninstaller))
+        {
+            var confirm = System.Windows.MessageBox.Show(
+                "This will close BClick and launch the full uninstaller to remove the app, settings, firewall rules, and leftovers.\n\nContinue?",
+                "Uninstall BClick",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+
+            if (confirm != MessageBoxResult.Yes) return;
+
+            try
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = uninstaller,
+                    UseShellExecute = true
+                });
+                ExitApplication();
+            }
+            catch (Exception ex)
+            {
+                System.Windows.MessageBox.Show($"Could not launch uninstaller:\n{ex.Message}", "Uninstall BClick", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            return;
+        }
+
+        // Portable / standalone mode clean removal
+        var portableConfirm = System.Windows.MessageBox.Show(
+            "Remove BClick and all leftovers (settings, firewall rule, auto-start task, and temporary cache) from this PC?",
+            "Uninstall BClick",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+
+        if (portableConfirm != MessageBoxResult.Yes) return;
+
+        bool deleteTransfers = false;
+        if (Directory.Exists(_settings.TransfersFolder))
+        {
+            var trConfirm = System.Windows.MessageBox.Show(
+                $"Also delete received files in:\n{_settings.TransfersFolder}?",
+                "Delete Transferred Files?",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+            deleteTransfers = trConfirm == MessageBoxResult.Yes;
+        }
+
+        try
+        {
+            // Clean firewall rule & scheduled task
+            RunHiddenProcess("netsh", "advfirewall firewall delete rule name=\"BClick LAN Sharing\"");
+            RunHiddenProcess("schtasks", "/Delete /TN \"BClick AutoStart\" /F");
+
+            // Clean %APPDATA%\BClick and .NET single-file extraction cache
+            string appDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BClick");
+            string netTempDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Temp", ".net", "BClick");
+            string localDataDir = Path.Combine(baseDir, "Data");
+
+            if (Directory.Exists(appDataDir)) Directory.Delete(appDataDir, true);
+            if (Directory.Exists(netTempDir)) Directory.Delete(netTempDir, true);
+            if (AppSettings.IsPortableMode && Directory.Exists(localDataDir)) Directory.Delete(localDataDir, true);
+            if (deleteTransfers && Directory.Exists(_settings.TransfersFolder)) Directory.Delete(_settings.TransfersFolder, true);
+
+            // Schedule self-removal of BClick.exe after exit
+            string exePath = Environment.ProcessPath ?? Path.Combine(baseDir, "BClick.exe");
+            string cleanupCmd = $"/c timeout /t 2 /nobreak >nul & del /f /q \"{exePath}\"";
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "cmd.exe",
+                Arguments = cleanupCmd,
+                CreateNoWindow = true,
+                WindowStyle = ProcessWindowStyle.Hidden,
+                UseShellExecute = false
+            });
+        }
+        catch { }
+
+        ExitApplication();
+    }
+
+    private static void RunHiddenProcess(string fileName, string arguments)
+    {
+        try
+        {
+            using var p = Process.Start(new ProcessStartInfo
+            {
+                FileName = fileName,
+                Arguments = arguments,
+                CreateNoWindow = true,
+                WindowStyle = ProcessWindowStyle.Hidden,
+                UseShellExecute = false
+            });
+            p?.WaitForExit(3000);
+        }
+        catch { }
+    }
+
     private void OnRecordReturnHotkeyClick(object sender, RoutedEventArgs e)
     {
         _recordingReturnHotkey = true;

@@ -453,10 +453,11 @@
                                             <Button Grid.Column="2" Content="Open" Style="{StaticResource WhitePillButton}" Click="OnOpenTransfersFolderClick"/>
                                         </Grid>
 
-                                        <StackPanel Orientation="Horizontal">
-                                            <Button Content="🔒 Lock All PCs" Style="{StaticResource PrimaryPillButton}" Click="OnLockAllClick" Margin="0,0,8,0"/>
-                                            <Button Content="✨ Screen Saver All" Style="{StaticResource WhitePillButton}" Click="OnScreenSaverAllClick"/>
-                                        </StackPanel>
+                                        <WrapPanel Orientation="Horizontal">
+                                            <Button Content="🔒 Lock All PCs" Style="{StaticResource PrimaryPillButton}" Click="OnLockAllClick" Margin="0,0,8,6"/>
+                                            <Button Content="✨ Screen Saver All" Style="{StaticResource WhitePillButton}" Click="OnScreenSaverAllClick" Margin="0,0,8,6"/>
+                                            <Button Content="🗑 Uninstall BClick" Style="{StaticResource WhitePillButton}" Foreground="{StaticResource AccentCoral}" BorderBrush="{StaticResource AccentCoral}" Click="OnUninstallAppClick" Margin="0,0,0,6"/>
+                                        </WrapPanel>
                                     </StackPanel>
                                 </ScrollViewer>
                             </Border>
@@ -593,7 +594,7 @@
                                                        RenderOptions.BitmapScalingMode="HighQuality"/>
                                             </StackPanel>
                                             <Border HorizontalAlignment="Right" VerticalAlignment="Top" Background="{StaticResource AccentCoral}" CornerRadius="10" Padding="9,3">
-                                                <TextBlock Text="v2.4" FontSize="10" FontWeight="Black" Foreground="White"/>
+                                                <TextBlock Text="v2.4.4" FontSize="10" FontWeight="Black" Foreground="White"/>
                                             </Border>
                                         </Grid>
 

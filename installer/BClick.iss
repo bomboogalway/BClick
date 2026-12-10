@@ -3,7 +3,7 @@
 
 #define MyAppName "BClick"
 #ifndef MyAppVersion
-  #define MyAppVersion "2.4.3"
+  #define MyAppVersion "2.4.4"
 #endif
 #define MyAppPublisher "Bomboo Galway"
 #define MyAppURL "https://bomboogalway.com"
@@ -176,6 +176,47 @@ begin
   // Gracefully close any running BClick.exe so overwrite/upgrade never fails on a locked file
   Exec('taskkill.exe', '/F /IM {#MyAppExeName}', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Result := '';
+end;
+
+function InitializeUninstall(): Boolean;
+var
+  ResultCode: Integer;
+begin
+  // Close running BClick.exe before uninstalling so every file removes cleanly
+  Exec('taskkill.exe', '/F /IM {#MyAppExeName}', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Result := True;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  AppDataDir, NetCacheDir, TransfersDir: String;
+begin
+  if CurUninstallStep = usPostUninstall then
+  begin
+    // Always remove settings, logs, and .NET single-file extraction cache leftovers
+    AppDataDir := ExpandConstant('{userappdata}\BClick');
+    if DirExists(AppDataDir) then
+      DelTree(AppDataDir, True, True, True);
+
+    NetCacheDir := ExpandConstant('{localappdata}\Temp\.net\BClick');
+    if DirExists(NetCacheDir) then
+      DelTree(NetCacheDir, True, True, True);
+
+    // Ask before deleting the user's received files folder
+    TransfersDir := ExpandConstant('{%USERPROFILE}\Downloads\BClick Transfers');
+    if DirExists(TransfersDir) then
+    begin
+      if MsgBox('Do you also want to delete your received files folder?' + #13#10 + TransfersDir,
+                mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+      begin
+        DelTree(TransfersDir, True, True, True);
+      end;
+    end;
+
+    // Remove install directory if any stray files remain
+    if DirExists(ExpandConstant('{app}')) then
+      DelTree(ExpandConstant('{app}'), True, True, True);
+  end;
 end;
 
 function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo,
