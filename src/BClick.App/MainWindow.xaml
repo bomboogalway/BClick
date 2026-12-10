@@ -453,11 +453,10 @@
                                             <Button Grid.Column="2" Content="Open" Style="{StaticResource WhitePillButton}" Click="OnOpenTransfersFolderClick"/>
                                         </Grid>
 
-                                        <WrapPanel Orientation="Horizontal">
-                                            <Button Content="🔒 Lock All PCs" Style="{StaticResource PrimaryPillButton}" Click="OnLockAllClick" Margin="0,0,8,6"/>
-                                            <Button Content="✨ Screen Saver All" Style="{StaticResource WhitePillButton}" Click="OnScreenSaverAllClick" Margin="0,0,8,6"/>
-                                            <Button Content="🗑 Uninstall BClick" Style="{StaticResource WhitePillButton}" Foreground="{StaticResource AccentCoral}" BorderBrush="{StaticResource AccentCoral}" Click="OnUninstallAppClick" Margin="0,0,0,6"/>
-                                        </WrapPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Content="🔒 Lock All PCs" Style="{StaticResource PrimaryPillButton}" Click="OnLockAllClick" Margin="0,0,8,0"/>
+                                            <Button Content="✨ Screen Saver All" Style="{StaticResource WhitePillButton}" Click="OnScreenSaverAllClick"/>
+                                        </StackPanel>
                                     </StackPanel>
                                 </ScrollViewer>
                             </Border>
@@ -594,7 +593,7 @@
                                                        RenderOptions.BitmapScalingMode="HighQuality"/>
                                             </StackPanel>
                                             <Border HorizontalAlignment="Right" VerticalAlignment="Top" Background="{StaticResource AccentCoral}" CornerRadius="10" Padding="9,3">
-                                                <TextBlock Text="v2.4.4" FontSize="10" FontWeight="Black" Foreground="White"/>
+                                                <TextBlock Text="v2.4.5" FontSize="10" FontWeight="Black" Foreground="White"/>
                                             </Border>
                                         </Grid>
 
@@ -665,6 +664,28 @@
 
                                         <TextBlock Text="© Bomboo Galway • Built for Windows 10 &amp; 11 (32-bit &amp; 64-bit)"
                                                    FontSize="10.5" FontWeight="Light" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Center"/>
+
+                                        <!-- Subtle, tucked-away uninstall link -->
+                                        <Button Content="Uninstall BClick" Click="OnUninstallAppClick"
+                                                HorizontalAlignment="Center" Margin="0,10,0,0" Cursor="Hand"
+                                                Background="Transparent" BorderThickness="0"
+                                                Foreground="{StaticResource TextMuted}" FontSize="10" FontWeight="Light" Opacity="0.65">
+                                            <Button.Template>
+                                                <ControlTemplate TargetType="Button">
+                                                    <TextBlock x:Name="txt" Text="{TemplateBinding Content}"
+                                                               Foreground="{TemplateBinding Foreground}"
+                                                               FontFamily="{StaticResource AppFont}"
+                                                               FontSize="{TemplateBinding FontSize}"
+                                                               FontWeight="{TemplateBinding FontWeight}"/>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="txt" Property="TextDecorations" Value="Underline"/>
+                                                            <Setter Property="Opacity" Value="1.0"/>
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Button.Template>
+                                        </Button>
                                     </StackPanel>
                                 </ScrollViewer>
                             </Border>

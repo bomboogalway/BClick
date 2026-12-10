@@ -3,7 +3,7 @@
 
 #define MyAppName "BClick"
 #ifndef MyAppVersion
-  #define MyAppVersion "2.4.4"
+  #define MyAppVersion "2.4.5"
 #endif
 #define MyAppPublisher "Bomboo Galway"
 #define MyAppURL "https://bomboogalway.com"
