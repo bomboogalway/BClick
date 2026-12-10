@@ -1,0 +1,32 @@
+BClick — End User License Agreement & Software Disclaimer
+Copyright (c) 2026 Bomboo Galway. All rights reserved.
+
+Developer: Bomboo Galway (Working Worldwide)
+Website:   https://bomboogalway.com
+Email:     bomboogalway@gmail.com
+
+1. LICENSE GRANT
+You are granted a non-exclusive, revocable license to install and use BClick
+on Windows 10 and Windows 11 computers that you own or have explicit
+authorization to manage over a trusted local area network (LAN).
+
+2. TRUSTED LAN USE & SECURITY
+- BClick encrypts local network traffic using AES-256-GCM with mutual
+  pairing-code authentication and requires no cloud or internet access.
+- You are solely responsible for keeping your pairing code private and
+  ensuring BClick is used only on private, trusted networks.
+- BClick runs with Administrator privileges so mouse and keyboard control
+  works over elevated Windows dialogs and system tools. Use responsibly.
+
+3. DISCLAIMER OF WARRANTY
+THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT.
+
+4. LIMITATION OF LIABILITY
+IN NO EVENT SHALL THE DEVELOPER (BOMBOO GALWAY) BE LIABLE FOR ANY CLAIM,
+DAMAGES, DATA LOSS, UNINTENDED INPUT ACTIONS, OR OTHER LIABILITY ARISING
+FROM, OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR THE USE OF THE SOFTWARE.
+
+By clicking "I accept the agreement" and installing BClick, you acknowledge
+that you have read and agree to these terms.

@@ -1,0 +1,16 @@
+# .NET build artifacts
+bin/
+obj/
+publish/
+*.user
+*.suo
+*.cache
+.vs/
+
+# Windows & editor files
+Thumbs.db
+Desktop.ini
+*.log
+*.pfx
+*.p12
+*.cer

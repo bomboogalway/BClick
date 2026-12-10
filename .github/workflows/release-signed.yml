@@ -1,0 +1,139 @@
+name: Build, Sign (SignPath) & Release BClick
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (e.g. 2.4.2)'
+        required: true
+        default: '2.4.2'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Determine version
+        id: meta
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $ver = "${{ inputs.version }}"
+          } else {
+            $ver = "${{ github.ref_name }}".TrimStart('v')
+          }
+          echo "version=$ver" >> $env:GITHUB_OUTPUT
+          echo "tag=v$ver" >> $env:GITHUB_OUTPUT
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Run Core Unit Tests
+        shell: pwsh
+        run: |
+          dotnet run --project tests/BClick.Core.Tests/BClick.Core.Tests.csproj -c Release
+
+      - name: Publish Standalone 64-bit & 32-bit BClick.exe
+        shell: pwsh
+        run: |
+          dotnet publish src/BClick.App/BClick.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish/v2.4-standalone-x64
+          dotnet publish src/BClick.App/BClick.App.csproj -c Release -r win-x86 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish/v2.4-standalone-x86
+
+      - name: Build Universal Installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          & $iscc /F"BClick-Setup-v${{ steps.meta.outputs.version }}" "installer\BClick.iss"
+
+      - name: Package Portable Editions
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.meta.outputs.version }}"
+          $portOut = "publish\portable"
+          New-Item -ItemType Directory -Force -Path "$portOut\x64", "$portOut\x86", "$portOut\uni\x64", "$portOut\uni\x86" | Out-Null
+
+          $marker = "Keep this file next to BClick.exe for Portable Mode (stores Data & Transfers locally)."
+          $bat = "@echo off`r`nsetlocal`r`nif /i `"%PROCESSOR_ARCHITECTURE%`"==`"AMD64`" goto r64`r`nif /i `"%PROCESSOR_ARCHITEW6432%`"==`"AMD64`" goto r64`r`nstart `"`" `"%~dp0x86\BClick.exe`"`r`nexit /b`r`n:r64`r`nstart `"`" `"%~dp0x64\BClick.exe`"`r`nexit /b"
+
+          Copy-Item "publish\v2.4-standalone-x64\BClick.exe" "$portOut\x64\BClick.exe"
+          Copy-Item "LICENSE" "$portOut\x64\LICENSE.txt"
+          Set-Content "$portOut\x64\portable.txt" $marker
+
+          Copy-Item "publish\v2.4-standalone-x86\BClick.exe" "$portOut\x86\BClick.exe"
+          Copy-Item "LICENSE" "$portOut\x86\LICENSE.txt"
+          Set-Content "$portOut\x86\portable.txt" $marker
+
+          Copy-Item "publish\v2.4-standalone-x64\BClick.exe" "$portOut\uni\x64\BClick.exe"
+          Copy-Item "publish\v2.4-standalone-x86\BClick.exe" "$portOut\uni\x86\BClick.exe"
+          Set-Content "$portOut\uni\x64\portable.txt" $marker
+          Set-Content "$portOut\uni\x86\portable.txt" $marker
+          Set-Content "$portOut\uni\BClick-Portable.bat" $bat -Encoding ASCII
+          Copy-Item "LICENSE" "$portOut\uni\LICENSE.txt"
+
+          Compress-Archive -Path "$portOut\x64\*" -DestinationPath "publish\BClick-Portable-v$ver-x64.zip" -Force
+          Compress-Archive -Path "$portOut\x86\*" -DestinationPath "publish\BClick-Portable-v$ver-x86.zip" -Force
+          Compress-Archive -Path "$portOut\uni\*" -DestinationPath "publish\BClick-Portable-v$ver-Universal.zip" -Force
+
+      - name: Prepare Unsigned Bundle for SignPath Foundation
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.meta.outputs.version }}"
+          New-Item -ItemType Directory -Force -Path "release-out" | Out-Null
+          Copy-Item "publish\installer\BClick-Setup-v$ver.exe" "release-out\"
+          Copy-Item "publish\BClick-Portable-v$ver-Universal.zip" "release-out\"
+          Copy-Item "publish\BClick-Portable-v$ver-x64.zip" "release-out\"
+          Copy-Item "publish\BClick-Portable-v$ver-x86.zip" "release-out\"
+          Compress-Archive -Path "release-out\*" -DestinationPath "unsigned-bundle.zip" -Force
+
+      # SignPath Foundation free open-source code signing (runs automatically once secrets are set)
+      - name: Submit Signing Request to SignPath Foundation
+        if: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
+        uses: signpath/github-action-submit-signing-request@v2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ secrets.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ secrets.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: 'default'
+          github-artifact-id: ''
+          input-artifact-path: 'unsigned-bundle.zip'
+          wait-for-completion: true
+          output-artifact-path: 'signed-bundle.zip'
+
+      - name: Unpack Signed Artifacts (when SignPath ran)
+        if: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
+        shell: pwsh
+        run: |
+          Remove-Item "release-out\*" -Force
+          Expand-Archive -Path "signed-bundle.zip" -DestinationPath "release-out" -Force
+
+      - name: Generate SHA-256 Checksums
+        shell: pwsh
+        run: |
+          Get-ChildItem "release-out" -File | ForEach-Object {
+            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$h  $($_.Name)"
+          } | Set-Content "release-out\SHA256SUMS.txt" -Encoding UTF8
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: BClick ${{ steps.meta.outputs.tag }}
+          generate_release_notes: true
+          files: |
+            release-out/*

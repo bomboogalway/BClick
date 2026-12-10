@@ -1,0 +1,705 @@
+<Window x:Class="BClick.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="BClick — LAN Mouse &amp; Keyboard Sharing"
+        Icon="pack://application:,,,/Assets/Images/bclick.ico"
+        Width="1040" Height="740" MinWidth="920" MinHeight="640"
+        WindowStartupLocation="CenterScreen"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="CanMinimize"
+        Foreground="{StaticResource TextInk}"
+        FontFamily="{StaticResource AppFont}">
+
+    <!-- Outer Rounded Dark Charcoal Shell (No GPU-heavy DropShadowEffect for instant rendering) -->
+    <Border Margin="4" Background="{StaticResource ShellDark}" BorderBrush="#2C2E2B" BorderThickness="1" CornerRadius="26" Padding="8">
+
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- TOP DARK HEADER BAR WITH FLOATING NAV PILLS -->
+            <Grid Grid.Row="0" MouseLeftButtonDown="OnHeaderDragMove" Background="Transparent" Margin="4,2,6,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Left Curved Light Title Tab (Flows seamlessly into warm canvas below) -->
+                <Border Grid.Column="0" Background="{StaticResource CanvasWarm}" CornerRadius="20,24,0,0" Padding="10,8,26,10" Margin="0,0,0,-2">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="✕" Style="{StaticResource CircleIconButton}" Click="OnCloseButtonClick" ToolTip="Minimize to Tray / Close" Margin="0,0,12,0"/>
+                        <Image Source="pack://application:,,,/Assets/Images/bclick-logo.png"
+                               Height="26" Stretch="Uniform" VerticalAlignment="Center"
+                               RenderOptions.BitmapScalingMode="HighQuality"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Floating Pill Navigation Tabs inside the dark top bar -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="8,0,8,6">
+                    <RadioButton x:Name="NavConnectionTab" Content="⚡ Connection" Style="{StaticResource TopNavPill}" IsChecked="True" Checked="OnNavTabChanged" GroupName="MainNav"/>
+                    <RadioButton x:Name="NavLayoutTab" Content="🖥 Screen Layout" Style="{StaticResource TopNavPill}" Checked="OnNavTabChanged" GroupName="MainNav"/>
+                    <RadioButton x:Name="NavFeaturesTab" Content="⌨ Features &amp; Hotkeys" Style="{StaticResource TopNavPill}" Checked="OnNavTabChanged" GroupName="MainNav"/>
+                    <RadioButton x:Name="NavActivityTab" Content="📦 Transfers &amp; Log" Style="{StaticResource TopNavPill}" Checked="OnNavTabChanged" GroupName="MainNav"/>
+                    <RadioButton x:Name="NavAboutTab" Content="ⓘ About" Style="{StaticResource TopNavPill}" Checked="OnNavTabChanged" GroupName="MainNav"/>
+                </StackPanel>
+
+                <!-- Right Window Minimize Pill -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,2,6">
+                    <Button Content="—" Style="{StaticResource CircleIconButton}" Click="OnMinimizeButtonClick" ToolTip="Minimize Window"/>
+                </StackPanel>
+            </Grid>
+
+            <!-- MAIN WARM ALABASTER CANVAS -->
+            <Border Grid.Row="1" Background="{StaticResource CanvasWarm}" CornerRadius="0,24,20,20" Padding="22,16,22,14">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- HERO SUMMARY STRIP (Mirrors Reference Profile + Vitals + Filter Pills) -->
+                    <Grid Grid.Row="0" Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="260"/>
+                            <ColumnDefinition Width="18"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Left Rounded PC Identity Card -->
+                        <Border Grid.Column="0" Background="{StaticResource CardSurface}" CornerRadius="22" Padding="14,12" BorderBrush="#EDEDEA" BorderThickness="1">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Width="52" Height="52" CornerRadius="26" Background="{StaticResource ObsidianDark}" Margin="0,0,12,0">
+                                    <TextBlock x:Name="HeroModeGlyph" Text="H" Foreground="{StaticResource AccentCoral}" FontSize="22" FontWeight="Black" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock x:Name="HeroModeSubtitle" Text="Host • Controller" FontSize="10.5" FontWeight="Light" Foreground="{StaticResource TextMuted}"/>
+                                    <TextBlock x:Name="HeroMachineName" Text="THIS-PC" FontSize="15" FontWeight="ExtraBold" Foreground="{StaticResource TextInk}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                                    <TextBlock x:Name="HeroHotkeyShort" Text="Return: Ctrl+Alt+Home" FontSize="10" FontWeight="Light" Foreground="{StaticResource TextMuted}" Margin="0,2,0,0"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <!-- Right Vitals Metrics + Quick Mode/Feature Pills -->
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                            <!-- Top Vitals Row -->
+                            <UniformGrid Columns="5" Margin="4,0,4,10">
+                                <StackPanel>
+                                    <TextBlock Text="Mode" FontSize="10" FontWeight="Light" Foreground="{StaticResource TextMuted}"/>
+                                    <TextBlock x:Name="MetricModeText" Text="Host" FontSize="17" FontWeight="ExtraBold" Foreground="{StaticResource TextInk}"/>
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="LAN IP" FontSize="10" FontWeight="Light" Foreground="{StaticResource TextMuted}"/>
+                                    <TextBlock x:Name="LocalIpText" Text="192.168.1.x" FontSize="13.5" FontWeight="ExtraBold" Foreground="{StaticResource TextInk}" VerticalAlignment="Bottom" Margin="0,4,0,0"/>
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="Port" FontSize="10" FontWeight="Light" Foreground="{StaticResource TextMuted}"/>
+                                    <TextBlock x:Name="MetricPortText" Text="24800" FontSize="17" FontWeight="ExtraBold" Foreground="{StaticResource TextInk}"/>
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="Connected" FontSize="10" FontWeight="Light" Foreground="{StaticResource TextMuted}"/>
+                                    <TextBlock x:Name="MetricPeersText" Text="0 PCs" FontSize="17" FontWeight="ExtraBold" Foreground="{StaticResource TextInk}"/>
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="Encryption" FontSize="10" FontWeight="Light" Foreground="{StaticResource TextMuted}"/>
+                                    <TextBlock Text="AES-256" FontSize="17" FontWeight="ExtraBold" Foreground="{StaticResource TextInk}"/>
+                                </StackPanel>
+                            </UniformGrid>
+
+                            <!-- Bottom Pill Bar: Mode Switcher + Feature Filter Pills + Primary Action -->
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <!-- Mode Switcher Pill -->
+                                    <Border Background="#DCDCD4" CornerRadius="16" Padding="3" Margin="0,0,10,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <RadioButton x:Name="HostModeRadio" Content="Host" IsChecked="True" Checked="OnModeRadioChanged" GroupName="ModeGroup">
+                                                <RadioButton.Template>
+                                                    <ControlTemplate TargetType="RadioButton">
+                                                        <Border x:Name="bd" CornerRadius="13" Padding="12,5" Cursor="Hand" Background="Transparent">
+                                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsChecked" Value="True">
+                                                                <Setter TargetName="bd" Property="Background" Value="{StaticResource CardWhite}"/>
+                                                                <Setter Property="Foreground" Value="{StaticResource TextInk}"/>
+                                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                                            </Trigger>
+                                                            <Trigger Property="IsChecked" Value="False">
+                                                                <Setter Property="Foreground" Value="{StaticResource TextMuted}"/>
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </RadioButton.Template>
+                                            </RadioButton>
+                                            <RadioButton x:Name="ClientModeRadio" Content="Client" Checked="OnModeRadioChanged" GroupName="ModeGroup">
+                                                <RadioButton.Template>
+                                                    <ControlTemplate TargetType="RadioButton">
+                                                        <Border x:Name="bd" CornerRadius="13" Padding="12,5" Cursor="Hand" Background="Transparent">
+                                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsChecked" Value="True">
+                                                                <Setter TargetName="bd" Property="Background" Value="{StaticResource CardWhite}"/>
+                                                                <Setter Property="Foreground" Value="{StaticResource TextInk}"/>
+                                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                                            </Trigger>
+                                                            <Trigger Property="IsChecked" Value="False">
+                                                                <Setter Property="Foreground" Value="{StaticResource TextMuted}"/>
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </RadioButton.Template>
+                                            </RadioButton>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <CheckBox x:Name="QuickClipboardPill" Content="Clipboard" Style="{StaticResource PillToggleCheckBox}" Checked="OnQuickPillChanged" Unchecked="OnQuickPillChanged"/>
+                                    <CheckBox x:Name="QuickDragDropPill" Content="Drag &amp; Drop" Style="{StaticResource PillToggleCheckBox}" Checked="OnQuickPillChanged" Unchecked="OnQuickPillChanged"/>
+                                    <CheckBox x:Name="QuickLockPill" Content="Sync Lock" Style="{StaticResource PillToggleCheckBox}" Checked="OnQuickPillChanged" Unchecked="OnQuickPillChanged"/>
+                                </StackPanel>
+
+                                <Button Grid.Column="1" x:Name="PrimaryActionButton" Content="Start Host" Style="{StaticResource PrimaryPillButton}" Click="OnPrimaryActionClick" MinWidth="118"/>
+                            </Grid>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- SIGNATURE TIMELINE / CONNECTOR LINE WITH ELECTRIC LIME NODES -->
+                    <Grid Grid.Row="1" Margin="0,2,0,14" Height="32">
+                        <Border Height="1.5" Background="#CBCBC1" VerticalAlignment="Center" Margin="16,0,16,0"/>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="16,0,0,0">
+                            <Border Width="28" Height="28" CornerRadius="14" Background="{StaticResource AccentCoral}">
+                                <TextBlock Text="⇄" FontSize="13" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <Border Background="{StaticResource CanvasWarm}" Padding="8,0" Margin="4,0,0,0">
+                                <TextBlock x:Name="SectionTitleText" Text="LAN Connection &amp; Pairing" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
+                            </Border>
+                        </StackPanel>
+                        <Button Content="↺" HorizontalAlignment="Right" Margin="0,0,12,0" Width="30" Height="30"
+                                Background="{StaticResource ObsidianDark}" Foreground="White" FontSize="14" Cursor="Hand"
+                                Click="OnReturnFocusClick" ToolTip="Return Focus to Host">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="15">
+                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="bd" Property="Background" Value="{StaticResource ObsidianHover}"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+                    </Grid>
+
+                    <!-- MAIN WORKSPACE VIEWS (Switched by Top Pill Tabs) -->
+                    <Grid Grid.Row="2">
+                        <!-- VIEW 1: CONNECTION -->
+                        <Grid x:Name="ConnectionView" Visibility="Visible">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="340"/>
+                                <ColumnDefinition Width="18"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Left Bento Card: Identity & Pairing Security -->
+                            <Border Grid.Column="0" Background="{StaticResource CardWhite}" CornerRadius="22" Padding="18,16" BorderBrush="#ECECE5" BorderThickness="1">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <StackPanel>
+                                        <Grid Margin="0,0,0,12">
+                                            <TextBlock Text="PC Identity &amp; Pairing" FontSize="14.5" FontWeight="Bold" Foreground="{StaticResource TextInk}"/>
+                                            <Border HorizontalAlignment="Right" Background="{StaticResource AccentCoral}" CornerRadius="10" Padding="8,2">
+                                                <TextBlock Text="LAN ONLY" FontSize="9" FontWeight="Black" Foreground="White"/>
+                                            </Border>
+                                        </Grid>
+
+                                        <!-- Computer Name + TCP Port side by side so everything fits cleanly -->
+                                        <Grid Margin="0,0,0,10">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="10"/>
+                                                <ColumnDefinition Width="96"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0">
+                                                <TextBlock Text="Computer Name" FontSize="10.5" FontWeight="Light" Foreground="{StaticResource TextMuted}" Margin="0,0,0,4"/>
+                                                <TextBox x:Name="MachineNameBox"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="TCP Port" FontSize="10.5" FontWeight="Light" Foreground="{StaticResource TextMuted}" Margin="0,0,0,4"/>
+                                                <TextBox x:Name="TcpPortBox" Text="24800"/>
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <TextBlock Text="Pairing Code (AES-256-GCM)" FontSize="10.5" FontWeight="Light" Foreground="{StaticResource TextMuted}" Margin="0,0,0,4"/>
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="6"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="6"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox x:Name="PairingCodeVisibleBox" Visibility="Visible"/>
+                                            <PasswordBox x:Name="PairingCodeHiddenBox" Visibility="Collapsed"/>
+                                            <Button Grid.Column="2" x:Name="ToggleCodeVisibilityBtn" Content="Hide" Style="{StaticResource WhitePillButton}" Padding="11,6" Click="OnToggleCodeVisibility"/>
+                                            <Button Grid.Column="4" Content="New" Style="{StaticResource WhitePillButton}" Padding="11,6" Click="OnGeneratePairingCode"/>
+                                        </Grid>
+
+                                        <TextBlock Text="Use the exact same pairing code on both Host and Client PCs. All traffic is encrypted locally with zero cloud servers."
+                                                   FontSize="10.5" FontWeight="Light" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+
+                                        <!-- Dark Pill Hint -->
+                                        <Border Background="{StaticResource ObsidianDark}" CornerRadius="16" Padding="14,10">
+                                            <StackPanel>
+                                                <TextBlock Text="Emergency Return Hotkey" FontSize="10" Foreground="{StaticResource AccentCoral}" FontWeight="Bold"/>
+                                                <TextBlock x:Name="QuickHotkeyHint" Text="Press Ctrl+Alt+Home anytime to return to Host." FontSize="11" FontWeight="Regular" Foreground="White" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </Border>
+
+                            <!-- Right Bento Card: Host Connected Clients OR Client Host Picker -->
+                            <Border Grid.Column="2" Background="{StaticResource CardWhite}" CornerRadius="22" Padding="20" BorderBrush="#ECECE5" BorderThickness="1">
+                                <Grid>
+                                    <!-- HOST PANEL -->
+                                    <Grid x:Name="HostConnectionPanel" Visibility="Visible">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="*"/>
+                                            <RowDefinition Height="Auto"/>
+                                        </Grid.RowDefinitions>
+
+                                        <Grid Grid.Row="0" Margin="0,0,0,12">
+                                            <StackPanel>
+                                                <TextBlock Text="Connected Client PCs" FontSize="15" FontWeight="SemiBold"/>
+                                                <TextBlock Text="Start Host, then connect from Client PCs on the same Wi-Fi/Ethernet LAN."
+                                                           FontSize="11.5" Foreground="{StaticResource TextMuted}" Margin="0,2,0,0"/>
+                                            </StackPanel>
+                                            <Button Content="Arrange Screens →" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                    Style="{StaticResource WhitePillButton}" Click="OnGoToLayoutTabClick"/>
+                                        </Grid>
+
+                                        <ListBox x:Name="ConnectedClientsList" Grid.Row="1">
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <!-- Split Capsule Peer Card inspired by Reference Pills -->
+                                                    <Border Background="{StaticResource CardSurface}" CornerRadius="18" Padding="12,10" BorderBrush="{StaticResource BorderHairline}" BorderThickness="1">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto"/>
+                                                                <ColumnDefinition Width="*"/>
+                                                                <ColumnDefinition Width="Auto"/>
+                                                            </Grid.ColumnDefinitions>
+
+                                                            <Border Width="38" Height="38" CornerRadius="19" Background="{StaticResource AccentCoral}" Margin="0,0,12,0">
+                                                                <TextBlock Text="PC" FontSize="12" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                            </Border>
+
+                                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                                <StackPanel Orientation="Horizontal">
+                                                                    <TextBlock Text="{Binding MachineName}" FontWeight="SemiBold" FontSize="14" Foreground="{StaticResource TextInk}"/>
+                                                                    <Border Background="{StaticResource ObsidianDark}" CornerRadius="10" Padding="8,2" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                                        <TextBlock Text="{Binding PositionLabel}" Foreground="White" FontSize="10.5" FontWeight="SemiBold"/>
+                                                                    </Border>
+                                                                </StackPanel>
+                                                                <TextBlock FontSize="11.5" Foreground="{StaticResource TextMuted}" Margin="0,3,0,0">
+                                                                    <Run Text="{Binding IpAddress}"/>
+                                                                    <Run Text="  •  "/>
+                                                                    <Run Text="{Binding ResolutionText, Mode=OneWay}"/>
+                                                                    <Run Text="  •  "/>
+                                                                    <Run Text="{Binding LatencyMs}"/>
+                                                                    <Run Text=" ms"/>
+                                                                </TextBlock>
+                                                            </StackPanel>
+
+                                                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                                                <Button Content="Focus" Style="{StaticResource PrimaryPillButton}" Padding="14,6" Tag="{Binding PeerId}" Click="OnFocusPeerClick" Margin="0,0,6,0"/>
+                                                                <Button Content="Send File" Style="{StaticResource WhitePillButton}" Tag="{Binding PeerId}" Click="OnSendFileToPeerClick"/>
+                                                            </StackPanel>
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
+
+                                        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+                                            <Button Content="Return Focus to Host" Style="{StaticResource WhitePillButton}" Click="OnReturnFocusClick"/>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <!-- CLIENT PANEL -->
+                                    <Grid x:Name="ClientConnectionPanel" Visibility="Collapsed">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="*"/>
+                                            <RowDefinition Height="Auto"/>
+                                        </Grid.RowDefinitions>
+
+                                        <StackPanel Grid.Row="0" Margin="0,0,0,12">
+                                            <TextBlock Text="Connect to Host PC" FontSize="15" FontWeight="SemiBold"/>
+                                            <TextBlock Text="Click an auto-discovered Host below or enter its LAN IP address manually."
+                                                       FontSize="11.5" Foreground="{StaticResource TextMuted}" Margin="0,2,0,0"/>
+                                        </StackPanel>
+
+                                        <Grid Grid.Row="1" Margin="0,0,0,12">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="10"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox x:Name="HostAddressBox" ToolTip="Host LAN IP or hostname (e.g. 192.168.1.50)"/>
+                                            <Button Grid.Column="2" Content="Connect" Style="{StaticResource PrimaryPillButton}" Click="OnPrimaryActionClick"/>
+                                        </Grid>
+
+                                        <Grid Grid.Row="2">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="*"/>
+                                            </Grid.RowDefinitions>
+                                            <TextBlock Grid.Row="0" Text="Auto-Discovered Hosts on LAN" FontSize="11.5" Foreground="{StaticResource TextMuted}" Margin="0,0,0,6"/>
+                                            <Border Grid.Row="1" Background="{StaticResource CardSurface}" CornerRadius="16" Padding="8" BorderBrush="{StaticResource BorderHairline}" BorderThickness="1">
+                                                <ListBox x:Name="DiscoveredHostsList" SelectionChanged="OnDiscoveredHostSelected">
+                                                    <ListBox.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Border Background="{StaticResource CardWhite}" CornerRadius="12" Padding="10,7" BorderBrush="{StaticResource BorderHairline}" BorderThickness="1">
+                                                                <TextBlock Text="{Binding DisplayText}" FontSize="12.5" FontWeight="Medium" Foreground="{StaticResource TextInk}"/>
+                                                            </Border>
+                                                        </DataTemplate>
+                                                    </ListBox.ItemTemplate>
+                                                </ListBox>
+                                            </Border>
+                                        </Grid>
+
+                                        <Border Grid.Row="3" x:Name="ClientFileDropZone" AllowDrop="True"
+                                                DragOver="OnClientDropZoneDragOver" Drop="OnClientDropZoneDrop"
+                                                Background="{StaticResource CardSurface}" BorderBrush="{StaticResource ObsidianDark}" BorderThickness="1.5"
+                                                CornerRadius="16" Padding="12" Margin="0,12,0,0">
+                                            <TextBlock Text="Drag &amp; drop files here to send them to the connected Host PC"
+                                                       HorizontalAlignment="Center" Foreground="{StaticResource TextInk}" FontWeight="Medium" FontSize="12"/>
+                                        </Border>
+                                    </Grid>
+                                </Grid>
+                            </Border>
+                        </Grid>
+
+                        <!-- VIEW 2: VISUAL SCREEN LAYOUT -->
+                        <Border x:Name="LayoutView" Visibility="Collapsed" Background="{StaticResource CardWhite}" CornerRadius="22" Padding="20" BorderBrush="#ECECE5" BorderThickness="1">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                </Grid.RowDefinitions>
+
+                                <Grid Grid.Row="0" Margin="0,0,0,12">
+                                    <StackPanel>
+                                        <TextBlock Text="Visual Screen Arrangement" FontSize="15" FontWeight="SemiBold"/>
+                                        <TextBlock Text="Click any Client monitor card, then click Left, Right, Above, or Below to snap it relative to the Host. Drop files onto any Client card to transfer them."
+                                                   FontSize="11.5" Foreground="{StaticResource TextMuted}" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                    <Border x:Name="SelectedLayoutHintPill" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                            Background="{StaticResource AccentCoral}" CornerRadius="14" Padding="12,5" Visibility="Collapsed">
+                                        <TextBlock x:Name="SelectedLayoutPeerHint" FontSize="11.5" FontWeight="SemiBold" Foreground="White"/>
+                                    </Border>
+                                </Grid>
+
+                                <UniformGrid x:Name="ScreenLayoutGrid" Grid.Row="1" Rows="3" Columns="3"/>
+                            </Grid>
+                        </Border>
+
+                        <!-- VIEW 3: FEATURES & HOTKEYS -->
+                        <Grid x:Name="FeaturesView" Visibility="Collapsed">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="18"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <Border Grid.Column="0" Background="{StaticResource CardWhite}" CornerRadius="22" Padding="18,16" BorderBrush="#ECECE5" BorderThickness="1">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <StackPanel>
+                                        <TextBlock Text="Shared Features &amp; System Controls" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,12"/>
+
+                                        <CheckBox x:Name="ClipboardSyncCheck" Content="Clipboard Sharing (Text &amp; PNG Images)" Margin="0,0,0,8" Checked="OnSettingToggleChanged" Unchecked="OnSettingToggleChanged"/>
+                                        <CheckBox x:Name="DragDropCheck" Content="Drag-and-Drop File Transfer (Edge Drop Strip)" Margin="0,0,0,8" Checked="OnSettingToggleChanged" Unchecked="OnSettingToggleChanged"/>
+                                        <CheckBox x:Name="SyncedLockCheck" Content="Synced Lock / Screen Saver across connected PCs" Margin="0,0,0,8" Checked="OnSettingToggleChanged" Unchecked="OnSettingToggleChanged"/>
+                                        <CheckBox x:Name="AutoDiscoveryCheck" Content="LAN Auto-Discovery (UDP Broadcast)" Margin="0,0,0,8" Checked="OnSettingToggleChanged" Unchecked="OnSettingToggleChanged"/>
+                                        <CheckBox x:Name="MinimizeToTrayCheck" Content="Minimize to System Tray when closing window" Margin="0,0,0,12" Checked="OnSettingToggleChanged" Unchecked="OnSettingToggleChanged"/>
+
+                                        <TextBlock Text="Received Files Folder" FontSize="11.5" Foreground="{StaticResource TextMuted}" Margin="0,0,0,4"/>
+                                        <Grid Margin="0,0,0,14">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="8"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox x:Name="TransfersFolderBox"/>
+                                            <Button Grid.Column="2" Content="Open" Style="{StaticResource WhitePillButton}" Click="OnOpenTransfersFolderClick"/>
+                                        </Grid>
+
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Content="🔒 Lock All PCs" Style="{StaticResource PrimaryPillButton}" Click="OnLockAllClick" Margin="0,0,8,0"/>
+                                            <Button Content="✨ Screen Saver All" Style="{StaticResource WhitePillButton}" Click="OnScreenSaverAllClick"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </Border>
+
+                            <Border Grid.Column="2" Background="{StaticResource CardWhite}" CornerRadius="22" Padding="18,16" BorderBrush="#ECECE5" BorderThickness="1">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="*"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+
+                                    <TextBlock Grid.Row="0" Text="Custom Hotkeys" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,12"/>
+
+                                    <StackPanel Grid.Row="1" Margin="0,0,0,12">
+                                        <TextBlock Text="Return Focus to Host (Emergency Hotkey)" FontSize="11.5" Foreground="{StaticResource TextMuted}" Margin="0,0,0,5"/>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="8"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox x:Name="ReturnHotkeyBox" IsReadOnly="True" Text="Ctrl+Alt+Home"/>
+                                            <Button Grid.Column="2" x:Name="RecordReturnHotkeyBtn" Content="Record..." Style="{StaticResource PrimaryPillButton}" Click="OnRecordReturnHotkeyClick"/>
+                                        </Grid>
+                                    </StackPanel>
+
+                                    <TextBlock Grid.Row="2" Text="Direct Focus Hotkeys per Client PC" FontSize="11.5" Foreground="{StaticResource TextMuted}" Margin="0,0,0,6"/>
+                                    <Border Grid.Row="3" Background="{StaticResource CardSurface}" CornerRadius="16" Padding="8" BorderBrush="{StaticResource BorderHairline}" BorderThickness="1">
+                                        <ListBox x:Name="ClientHotkeysList">
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Background="{StaticResource CardWhite}" CornerRadius="12" Padding="10,7" BorderBrush="{StaticResource BorderHairline}" BorderThickness="1">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*"/>
+                                                                <ColumnDefinition Width="Auto"/>
+                                                                <ColumnDefinition Width="Auto"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Text="{Binding MachineName}" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="12.5"/>
+                                                            <Border Grid.Column="1" Background="{StaticResource ObsidianDark}" CornerRadius="10" Padding="9,3" Margin="8,0">
+                                                                <TextBlock Text="{Binding SwitchHotkey, TargetNullValue='None'}" Foreground="{StaticResource AccentCoral}" FontSize="11" FontWeight="SemiBold"/>
+                                                            </Border>
+                                                            <Button Grid.Column="2" Content="Set Key" Style="{StaticResource WhitePillButton}" Padding="10,4"
+                                                                    Tag="{Binding PeerId}" Click="OnRecordClientHotkeyClick"/>
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
+                                    </Border>
+                                    <TextBlock Grid.Row="4" x:Name="HotkeyCaptureStatus" Text="" FontSize="11.5" Foreground="{StaticResource StatusAmber}" FontWeight="Medium" Margin="0,6,0,0"/>
+                                </Grid>
+                            </Border>
+                        </Grid>
+
+                        <!-- VIEW 4: TRANSFERS & ACTIVITY LOG -->
+                        <Grid x:Name="ActivityView" Visibility="Collapsed">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="175"/>
+                                <RowDefinition Height="14"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+
+                            <Border Grid.Row="0" Background="{StaticResource CardWhite}" CornerRadius="22" Padding="18" BorderBrush="#ECECE5" BorderThickness="1">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="*"/>
+                                    </Grid.RowDefinitions>
+                                    <Grid Grid.Row="0" Margin="0,0,0,8">
+                                        <TextBlock Text="File Transfers" FontSize="14.5" FontWeight="SemiBold"/>
+                                        <Button Content="Open Folder" HorizontalAlignment="Right" Style="{StaticResource WhitePillButton}" Padding="12,4" Click="OnOpenTransfersFolderClick"/>
+                                    </Grid>
+                                    <ListBox x:Name="TransfersList" Grid.Row="1">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{StaticResource CardSurface}" CornerRadius="12" Padding="10,6" BorderBrush="{StaticResource BorderHairline}" BorderThickness="1">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="220"/>
+                                                            <ColumnDefinition Width="120"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="85"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Text="{Binding FileName}" TextTrimming="CharacterEllipsis" FontWeight="Medium"/>
+                                                        <TextBlock Grid.Column="1" Text="{Binding DirectionLabel}" Foreground="{StaticResource TextMuted}" Margin="8,0"/>
+                                                        <ProgressBar Grid.Column="2" Value="{Binding ProgressPercent, Mode=OneWay}" Maximum="100" Height="8" VerticalAlignment="Center" Margin="8,0"/>
+                                                        <TextBlock Grid.Column="3" Text="{Binding Status}" HorizontalAlignment="Right" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource StatusGreen}"/>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </Grid>
+                            </Border>
+
+                            <Border Grid.Row="2" Background="{StaticResource CardWhite}" CornerRadius="22" Padding="18" BorderBrush="#ECECE5" BorderThickness="1">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="*"/>
+                                    </Grid.RowDefinitions>
+                                    <Grid Grid.Row="0" Margin="0,0,0,8">
+                                        <TextBlock Text="Activity Log" FontSize="14.5" FontWeight="SemiBold"/>
+                                        <Button Content="Clear" HorizontalAlignment="Right" Style="{StaticResource WhitePillButton}" Padding="12,4" Click="OnClearLogClick"/>
+                                    </Grid>
+                                    <TextBox x:Name="ActivityLogBox" Grid.Row="1" IsReadOnly="True" TextWrapping="Wrap"
+                                             VerticalScrollBarVisibility="Auto" FontFamily="{StaticResource AppFont}" FontWeight="Regular" FontSize="11"
+                                             Background="{StaticResource CardSurface}" AcceptsReturn="True"/>
+                                </Grid>
+                            </Border>
+                        </Grid>
+
+                        <!-- VIEW 5: ABOUT & DISCLAIMER -->
+                        <Grid x:Name="AboutView" Visibility="Collapsed">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="18"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Left Bento Card: Developer Information -->
+                            <Border Grid.Column="0" Background="{StaticResource CardWhite}" CornerRadius="22" Padding="22,20" BorderBrush="#ECECE5" BorderThickness="1">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <StackPanel>
+                                        <Grid Margin="0,0,0,16">
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="DEVELOPED BY" FontSize="9.5" FontWeight="Light" Foreground="{StaticResource TextMuted}" Margin="0,0,0,6"/>
+                                                <Image Source="pack://application:,,,/Assets/Images/bomboo-galway-logo.png"
+                                                       Height="19" Stretch="Uniform" HorizontalAlignment="Left"
+                                                       RenderOptions.BitmapScalingMode="HighQuality"/>
+                                            </StackPanel>
+                                            <Border HorizontalAlignment="Right" VerticalAlignment="Top" Background="{StaticResource AccentCoral}" CornerRadius="10" Padding="9,3">
+                                                <TextBlock Text="v2.4" FontSize="10" FontWeight="Black" Foreground="White"/>
+                                            </Border>
+                                        </Grid>
+
+                                        <Border Background="{StaticResource CardSurface}" CornerRadius="16" Padding="14,12" BorderBrush="{StaticResource BorderHairline}" BorderThickness="1" Margin="0,0,0,14">
+                                            <StackPanel>
+                                                <TextBlock Text="About the Developer" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextInk}" Margin="0,0,0,4"/>
+                                                <TextBlock Text="Builder of sharp tools for borderless workflows. Turning everyday friction into fast, clean, and effortless digital experiences — engineered with craft for people creating anywhere in the world."
+                                                           FontSize="11.5" FontWeight="Regular" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" LineHeight="18"/>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <TextBlock Text="Contact &amp; Links" FontSize="10.5" FontWeight="Light" Foreground="{StaticResource TextMuted}" Margin="0,0,0,8"/>
+
+                                        <Border Background="{StaticResource CardSurface}" CornerRadius="14" Padding="12,9" BorderBrush="{StaticResource BorderHairline}" BorderThickness="1" Margin="0,0,0,8">
+                                            <Grid>
+                                                <StackPanel>
+                                                    <TextBlock Text="Email" FontSize="9.5" FontWeight="Light" Foreground="{StaticResource TextMuted}"/>
+                                                    <TextBlock Text="bomboogalway@gmail.com" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource TextInk}"/>
+                                                </StackPanel>
+                                                <Button Content="Mail ↗" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                        Style="{StaticResource WhitePillButton}" Padding="11,4" Click="OnOpenDeveloperEmailClick"/>
+                                            </Grid>
+                                        </Border>
+
+                                        <Border Background="{StaticResource CardSurface}" CornerRadius="14" Padding="12,9" BorderBrush="{StaticResource BorderHairline}" BorderThickness="1">
+                                            <Grid>
+                                                <StackPanel>
+                                                    <TextBlock Text="Website" FontSize="9.5" FontWeight="Light" Foreground="{StaticResource TextMuted}"/>
+                                                    <TextBlock Text="bomboogalway.com" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource TextInk}"/>
+                                                </StackPanel>
+                                                <Button Content="Visit ↗" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                        Style="{StaticResource PrimaryPillButton}" Padding="11,4" Click="OnOpenDeveloperWebsiteClick"/>
+                                            </Grid>
+                                        </Border>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </Border>
+
+                            <!-- Right Bento Card: Software Disclaimer -->
+                            <Border Grid.Column="2" Background="{StaticResource CardWhite}" CornerRadius="22" Padding="22,20" BorderBrush="#ECECE5" BorderThickness="1">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <StackPanel>
+                                        <Grid Margin="0,0,0,14">
+                                            <TextBlock Text="Software Disclaimer" FontSize="15" FontWeight="Bold" Foreground="{StaticResource TextInk}"/>
+                                            <Border HorizontalAlignment="Right" Background="{StaticResource ObsidianDark}" CornerRadius="10" Padding="9,3">
+                                                <TextBlock Text="NOTICE" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource AccentCoral}"/>
+                                            </Border>
+                                        </Grid>
+
+                                        <TextBlock Text="BClick is provided &quot;as is&quot;, without warranty of any kind, express or implied, including but not limited to fitness for a particular purpose or non-infringement."
+                                                   FontSize="11.5" FontWeight="Regular" Foreground="{StaticResource TextInk}" TextWrapping="Wrap" LineHeight="18" Margin="0,0,0,12"/>
+
+                                        <Border Background="{StaticResource CardSurface}" CornerRadius="16" Padding="14,12" BorderBrush="{StaticResource BorderHairline}" BorderThickness="1" Margin="0,0,0,12">
+                                            <StackPanel>
+                                                <TextBlock Text="• Trusted LAN Use Only" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource TextInk}" Margin="0,0,0,3"/>
+                                                <TextBlock Text="Use BClick only on private local networks and devices you own or have explicit permission to control. Keep your pairing code private."
+                                                           FontSize="11" FontWeight="Light" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+
+                                                <TextBlock Text="• Security &amp; Elevated Privileges" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource TextInk}" Margin="0,0,0,3"/>
+                                                <TextBlock Text="All LAN traffic is encrypted locally with AES-256-GCM without cloud servers. Running as Administrator grants input control over elevated Windows apps—use with care."
+                                                           FontSize="11" FontWeight="Light" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+
+                                                <TextBlock Text="• Limitation of Liability" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource TextInk}" Margin="0,0,0,3"/>
+                                                <TextBlock Text="In no event shall the developer (Bomboo Galway) be liable for any data loss, unintended input actions, or damages arising from the use of this software."
+                                                           FontSize="11" FontWeight="Light" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <TextBlock Text="© Bomboo Galway • Built for Windows 10 &amp; 11 (32-bit &amp; 64-bit)"
+                                                   FontSize="10.5" FontWeight="Light" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Center"/>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </Border>
+                        </Grid>
+                    </Grid>
+
+                    <!-- FLOATING BOTTOM PILL DOCK (Mirrors Reference White + Dark Timeline Bar) -->
+                    <Border Grid.Row="3" Background="{StaticResource CardWhite}" CornerRadius="20" Padding="10,6" Margin="0,12,0,0" BorderBrush="#E2E2DA" BorderThickness="1">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,0">
+                                <Border Width="26" Height="26" CornerRadius="13" Background="{StaticResource ObsidianDark}" Margin="0,0,10,0">
+                                    <Ellipse x:Name="StatusDot" Width="9" Height="9" Fill="{StaticResource AccentCoral}"/>
+                                </Border>
+                                <TextBlock x:Name="StatusText" Text="Ready" FontSize="12.5" FontWeight="Medium" Foreground="{StaticResource TextInk}" VerticalAlignment="Center"/>
+                            </StackPanel>
+
+                            <!-- Right Quick Sync Clipboard + Dark Status Capsule -->
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Content="📋 Sync Clipboard" Style="{StaticResource WhitePillButton}" Padding="11,4" Margin="0,0,8,0"
+                                        Click="OnSyncClipboardNowClick" ToolTip="Push your current clipboard (text, image, or copied file) to connected PCs now"/>
+                                <Border Background="{StaticResource ObsidianDark}" CornerRadius="15" Padding="14,5">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Ellipse Width="7" Height="7" Fill="{StaticResource AccentCoral}" Margin="0,0,8,0"/>
+                                        <TextBlock x:Name="ElevationBadge" Text="64-bit (x64) • Standard User" FontSize="11.5" Foreground="White" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

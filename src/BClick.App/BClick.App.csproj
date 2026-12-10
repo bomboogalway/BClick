@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <RuntimeIdentifiers>win-x64;win-x86</RuntimeIdentifiers>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>12</LangVersion>
+    <AssemblyName>BClick</AssemblyName>
+    <RootNamespace>BClick.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\Images\bclick.ico</ApplicationIcon>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <EnableCompressionInSingleFile Condition="'$(SelfContained)' == 'true'">true</EnableCompressionInSingleFile>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <Version>2.4.0</Version>
+    <Product>BClick</Product>
+    <Company>Bomboo Galway</Company>
+    <Authors>Bomboo Galway</Authors>
+    <Copyright>Copyright © 2026 Bomboo Galway. All rights reserved.</Copyright>
+    <Description>Encrypted LAN Mouse, Keyboard, Clipboard, and File Sharing for Windows</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\BClick.Core\BClick.Core.csproj" />
+    <Resource Include="Assets\Fonts\MarklMono\*.ttf" />
+    <Resource Include="Assets\Images\bomboo-galway-logo.png" />
+    <Resource Include="Assets\Images\bclick-logo.png" />
+    <Resource Include="Assets\Images\bclick.ico" />
+  </ItemGroup>
+</Project>
