@@ -17,6 +17,8 @@ permissions:
 jobs:
   build-and-release:
     runs-on: windows-latest
+    env:
+      SIGNPATH_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
 
     steps:
       - name: Checkout repository
@@ -101,7 +103,7 @@ jobs:
 
       # SignPath Foundation free open-source code signing (runs automatically once secrets are set)
       - name: Submit Signing Request to SignPath Foundation
-        if: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
+        if: env.SIGNPATH_TOKEN != ''
         uses: signpath/github-action-submit-signing-request@v2
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
@@ -115,7 +117,7 @@ jobs:
           output-artifact-path: 'signed-bundle.zip'
 
       - name: Unpack Signed Artifacts (when SignPath ran)
-        if: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
+        if: env.SIGNPATH_TOKEN != ''
         shell: pwsh
         run: |
           Remove-Item "release-out\*" -Force
