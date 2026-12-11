@@ -593,7 +593,7 @@
                                                        RenderOptions.BitmapScalingMode="HighQuality"/>
                                             </StackPanel>
                                             <Border HorizontalAlignment="Right" VerticalAlignment="Top" Background="{StaticResource AccentCoral}" CornerRadius="10" Padding="9,3">
-                                                <TextBlock Text="v2.4.5" FontSize="10" FontWeight="Black" Foreground="White"/>
+                                                <TextBlock Text="v2.5.0" FontSize="10" FontWeight="Black" Foreground="White"/>
                                             </Border>
                                         </Grid>
 

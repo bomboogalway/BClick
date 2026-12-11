@@ -9,8 +9,9 @@ public readonly record struct PacketFrame(MessageType Type, byte[] Payload);
 public static class PacketCodec
 {
     public const int ProtocolVersion = 1;
-    public const int MaxTcpPayloadBytes = 64 * 1024 * 1024; // 64 MB cap for large clipboard images
-    public const int FileChunkSize = 64 * 1024;             // 64 KB chunks for file transfer
+    public const int MaxTcpPayloadBytes = 64 * 1024 * 1024;   // 64 MB cap per single TCP frame
+    public const int FileChunkSize = 1024 * 1024;             // 1 MB chunks for fast multi-GB transfers
+    public const long MaxFileTransferBytes = 5L * 1024 * 1024 * 1024; // 5 GB max file size
 
     public static byte[] EncodeFrame(MessageType type, byte[] payload)
     {

@@ -29,6 +29,10 @@ public static class Win32Native
     public const int WM_SYSKEYUP = 0x0105;
 
     public const int WM_CLIPBOARDUPDATE = 0x031D;
+    public const int WM_DROPFILES = 0x0233;
+    public const uint WM_COPYDATA = 0x004A;
+    public const uint WM_COPYGLOBALDATA = 0x0049;
+    private const uint MSGFLT_ALLOW = 1;
     public const int WM_WTSSESSION_CHANGE = 0x02B1;
     public const int WTS_SESSION_LOCK = 0x7;
     public const int WTS_SESSION_UNLOCK = 0x8;
@@ -185,6 +189,56 @@ public static class Win32Native
     [DllImport("wtsapi32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool WTSUnRegisterSessionNotification(IntPtr hWnd);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ChangeWindowMessageFilterEx(IntPtr hWnd, uint msg, uint action, IntPtr changeInfo);
+
+    [DllImport("shell32.dll")]
+    private static extern void DragAcceptFiles(IntPtr hWnd, [MarshalAs(UnmanagedType.Bool)] bool fAccept);
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern uint DragQueryFile(IntPtr hDrop, uint iFile, System.Text.StringBuilder? lpszFile, uint cch);
+
+    [DllImport("shell32.dll")]
+    private static extern void DragFinish(IntPtr hDrop);
+
+    /// <summary>
+    /// Enables drag-and-drop from standard-privilege Windows Explorer into an elevated (Administrator)
+    /// BClick window by allowing WM_DROPFILES / WM_COPYGLOBALDATA through Windows UIPI.
+    /// </summary>
+    public static void EnableElevatedFileDrop(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero) return;
+        ChangeWindowMessageFilterEx(hwnd, WM_DROPFILES, MSGFLT_ALLOW, IntPtr.Zero);
+        ChangeWindowMessageFilterEx(hwnd, WM_COPYDATA, MSGFLT_ALLOW, IntPtr.Zero);
+        ChangeWindowMessageFilterEx(hwnd, WM_COPYGLOBALDATA, MSGFLT_ALLOW, IntPtr.Zero);
+        DragAcceptFiles(hwnd, true);
+    }
+
+    public static string[] ExtractDroppedFiles(IntPtr hDrop)
+    {
+        var files = new List<string>();
+        try
+        {
+            uint count = DragQueryFile(hDrop, 0xFFFFFFFF, null, 0);
+            for (uint i = 0; i < count; i++)
+            {
+                uint len = DragQueryFile(hDrop, i, null, 0);
+                if (len == 0) continue;
+                var sb = new System.Text.StringBuilder((int)len + 1);
+                DragQueryFile(hDrop, i, sb, (uint)sb.Capacity);
+                string path = sb.ToString();
+                if (!string.IsNullOrWhiteSpace(path))
+                    files.Add(path);
+            }
+        }
+        finally
+        {
+            DragFinish(hDrop);
+        }
+        return files.ToArray();
+    }
 
     public static VirtualScreenBounds GetVirtualScreenBounds()
     {

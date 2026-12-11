@@ -30,7 +30,8 @@ public sealed class FileTransferItem
 }
 
 /// <summary>
-/// Handles chunked, encrypted LAN file transfers for drag-and-drop between PCs.
+/// Handles high-speed, 1 MB chunked, AES-256-GCM encrypted LAN file transfers
+/// supporting files up to 5 GB with throttled UI progress updates.
 /// </summary>
 public sealed class FileTransferService : IDisposable
 {
@@ -40,6 +41,7 @@ public sealed class FileTransferService : IDisposable
         public required FileStream Stream { get; init; }
         public required string TempPath { get; init; }
         public required string FinalPath { get; init; }
+        public long LastUiNotifyTicks;
         public void Dispose() => Stream.Dispose();
     }
 
@@ -58,15 +60,39 @@ public sealed class FileTransferService : IDisposable
     public async Task SendFilesAsync(
         EncryptedTcpChannel channel,
         string peerName,
-        IEnumerable<string> filePaths,
+        IEnumerable<string> droppedPaths,
         CancellationToken ct = default)
     {
-        foreach (string path in filePaths)
+        // Expand any dropped directories into their contained files
+        var expandedFiles = new List<string>();
+        foreach (string p in droppedPaths)
+        {
+            if (File.Exists(p))
+            {
+                expandedFiles.Add(p);
+            }
+            else if (Directory.Exists(p))
+            {
+                try
+                {
+                    expandedFiles.AddRange(Directory.EnumerateFiles(p, "*", SearchOption.AllDirectories));
+                }
+                catch { }
+            }
+        }
+
+        foreach (string path in expandedFiles)
         {
             if (!File.Exists(path))
                 continue;
 
             var fi = new FileInfo(path);
+            if (fi.Length > PacketCodec.MaxFileTransferBytes)
+            {
+                LogMessage?.Invoke($"Skipped '{fi.Name}' ({FileTransferItem.FormatBytes(fi.Length)}): exceeds 5 GB limit.");
+                continue;
+            }
+
             string transferId = Guid.NewGuid().ToString("N");
             var item = new FileTransferItem
             {
@@ -90,8 +116,16 @@ public sealed class FileTransferService : IDisposable
 
                 byte[] buffer = new byte[PacketCodec.FileChunkSize];
                 long offset = 0;
+                long lastUiTicks = Environment.TickCount64;
 
-                await using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, PacketCodec.FileChunkSize, useAsync: true);
+                await using var fs = new FileStream(
+                    path,
+                    FileMode.Open,
+                    FileAccess.Read,
+                    FileShare.Read,
+                    PacketCodec.FileChunkSize,
+                    useAsync: true);
+
                 int read;
                 while ((read = await fs.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
                 {
@@ -102,7 +136,14 @@ public sealed class FileTransferService : IDisposable
 
                     offset += read;
                     item.TransferredBytes = offset;
-                    TransferUpdated?.Invoke(item);
+
+                    long now = Environment.TickCount64;
+                    if (now - lastUiTicks >= 120)
+                    {
+                        lastUiTicks = now;
+                        item.Status = $"{FileTransferItem.FormatBytes(offset)} / {item.SizeText}";
+                        TransferUpdated?.Invoke(item);
+                    }
                 }
 
                 await channel.SendAsync(
@@ -112,7 +153,7 @@ public sealed class FileTransferService : IDisposable
 
                 item.Status = "Sent";
                 TransferUpdated?.Invoke(item);
-                LogMessage?.Invoke($"Sent '{fi.Name}' to {peerName}.");
+                LogMessage?.Invoke($"Sent '{fi.Name}' ({item.SizeText}) to {peerName}.");
             }
             catch (Exception ex)
             {
@@ -134,6 +175,12 @@ public sealed class FileTransferService : IDisposable
     public void HandleOffer(string peerName, byte[] payload)
     {
         var (transferId, rawName, fileSize) = PacketCodec.DecodeFileOffer(payload);
+        if (fileSize < 0 || fileSize > PacketCodec.MaxFileTransferBytes)
+        {
+            LogMessage?.Invoke($"Rejected file '{rawName}' ({FileTransferItem.FormatBytes(fileSize)}): exceeds 5 GB limit.");
+            return;
+        }
+
         string safeName = SanitizeFileName(rawName);
         Directory.CreateDirectory(TransfersFolder);
 
@@ -157,7 +204,8 @@ public sealed class FileTransferService : IDisposable
             Item = item,
             Stream = fs,
             TempPath = tempPath,
-            FinalPath = finalPath
+            FinalPath = finalPath,
+            LastUiNotifyTicks = Environment.TickCount64
         };
 
         _inbound[transferId] = inbound;
@@ -171,14 +219,25 @@ public sealed class FileTransferService : IDisposable
         if (!_inbound.TryGetValue(transferId, out var inbound))
             return;
 
+        bool shouldNotify = false;
         lock (inbound)
         {
             if (inbound.Stream.Position != offset)
                 inbound.Stream.Seek(offset, SeekOrigin.Begin);
             inbound.Stream.Write(data, 0, data.Length);
             inbound.Item.TransferredBytes += data.Length;
+
+            long now = Environment.TickCount64;
+            if (now - inbound.LastUiNotifyTicks >= 120)
+            {
+                inbound.LastUiNotifyTicks = now;
+                inbound.Item.Status = $"{FileTransferItem.FormatBytes(inbound.Item.TransferredBytes)} / {inbound.Item.SizeText}";
+                shouldNotify = true;
+            }
         }
-        TransferUpdated?.Invoke(inbound.Item);
+
+        if (shouldNotify)
+            TransferUpdated?.Invoke(inbound.Item);
     }
 
     public void HandleComplete(byte[] payload)
@@ -201,7 +260,7 @@ public sealed class FileTransferService : IDisposable
             inbound.Item.TransferredBytes = inbound.Item.TotalBytes;
             inbound.Item.Status = "Received";
             TransferUpdated?.Invoke(inbound.Item);
-            LogMessage?.Invoke($"Saved '{inbound.Item.FileName}' from {inbound.Item.PeerName} -> {inbound.FinalPath}");
+            LogMessage?.Invoke($"Saved '{inbound.Item.FileName}' ({inbound.Item.SizeText}) from {inbound.Item.PeerName} -> {inbound.FinalPath}");
             FileReceived?.Invoke(inbound.Item.PeerName, inbound.FinalPath);
         }
         catch (Exception ex)

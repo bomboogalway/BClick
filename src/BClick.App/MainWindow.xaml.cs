@@ -124,7 +124,7 @@ public partial class MainWindow : Window
         {
             EnsureEdgeDropOverlay().ShowAtEdge(edge, peer.PeerId, peer.MachineName);
         });
-        _hostService.EdgeDragCleared += () => Dispatcher.BeginInvoke(() => _edgeDropOverlay?.HideOverlay());
+        _hostService.EdgeDragCleared += () => Dispatcher.BeginInvoke(() => _edgeDropOverlay?.ScheduleHide());
 
         _hostService.StatusChanged += status => Dispatcher.BeginInvoke(() =>
         {
@@ -193,6 +193,8 @@ public partial class MainWindow : Window
         _hwndSource = HwndSource.FromHwnd(helper.Handle);
         _hwndSource?.AddHook(SessionWndProc);
         Win32Native.WTSRegisterSessionNotification(helper.Handle, Win32Native.NOTIFY_FOR_THIS_SESSION);
+        // Allow drag-and-drop from standard Windows Explorer into elevated BClick (UIPI bypass for WM_DROPFILES)
+        Win32Native.EnableElevatedFileDrop(helper.Handle);
 
         var ips = LanDiscoveryService.GetLocalLanIPv4Addresses();
         LocalIpText.Text = ips.Count > 0 ? ips[0] : "127.0.0.1";
@@ -205,6 +207,17 @@ public partial class MainWindow : Window
 
     private IntPtr SessionWndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
+        if (msg == Win32Native.WM_DROPFILES)
+        {
+            string[] files = Win32Native.ExtractDroppedFiles(wParam);
+            if (files.Length > 0)
+            {
+                HandleDroppedFilesOnMainWindow(files);
+            }
+            handled = true;
+            return IntPtr.Zero;
+        }
+
         if (msg == Win32Native.WM_WTSSESSION_CHANGE)
         {
             int evt = wParam.ToInt32();
@@ -222,6 +235,44 @@ public partial class MainWindow : Window
             }
         }
         return IntPtr.Zero;
+    }
+
+    private void HandleDroppedFilesOnMainWindow(string[] files)
+    {
+        if (_settings.Mode == AppMode.Client)
+        {
+            if (_clientService.IsConnected)
+            {
+                _ = _clientService.SendFilesToHostAsync(files);
+            }
+            else
+            {
+                AppendLog("Connect to a Host PC first before dropping files.");
+            }
+            return;
+        }
+
+        // Host mode: send to selected layout peer, active peer, or all connected clients
+        var connected = _hostService.Layout.GetAllPeers().Where(p => !p.IsHost && p.IsConnected).ToList();
+        if (connected.Count == 0)
+        {
+            AppendLog("No connected Client PCs to receive dropped files.");
+            return;
+        }
+
+        if (_selectedLayoutPeerId is not null && connected.Any(p => p.PeerId == _selectedLayoutPeerId))
+        {
+            _ = _hostService.SendFilesToPeerAsync(_selectedLayoutPeerId, files);
+        }
+        else if (_hostService.ActivePeerId != "HOST" && connected.Any(p => p.PeerId == _hostService.ActivePeerId))
+        {
+            _ = _hostService.SendFilesToPeerAsync(_hostService.ActivePeerId, files);
+        }
+        else
+        {
+            foreach (var peer in connected)
+                _ = _hostService.SendFilesToPeerAsync(peer.PeerId, files);
+        }
     }
 
     private EdgeDropOverlayWindow EnsureEdgeDropOverlay()

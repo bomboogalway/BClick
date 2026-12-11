@@ -17,7 +17,7 @@ namespace BClick.App.Services;
 /// </summary>
 public sealed class ClipboardSyncService : IDisposable
 {
-    private const long MaxAutoCopyFileBytes = 100L * 1024 * 1024; // 100 MB cap for automatic Ctrl+C file sync
+    private const long MaxAutoCopyFileBytes = 5L * 1024 * 1024 * 1024; // 5 GB cap for Ctrl+C -> Ctrl+V file sync
 
     private HwndSource? _hwndSource;
     private IntPtr _hwnd;
@@ -124,7 +124,7 @@ public sealed class ClipboardSyncService : IDisposable
                 {
                     if (totalSize > MaxAutoCopyFileBytes)
                     {
-                        LogMessage?.Invoke($"Skipped auto-copy of {files.Count} file(s) ({totalSize / (1024 * 1024)} MB > 100 MB limit). Use Drag & Drop or Send File for large files.");
+                        LogMessage?.Invoke($"Skipped auto-copy of {files.Count} file(s) ({totalSize / (1024.0 * 1024 * 1024):F2} GB > 5 GB limit).");
                         return true;
                     }
 

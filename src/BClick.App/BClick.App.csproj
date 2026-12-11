@@ -17,7 +17,7 @@
     <ServerGarbageCollection>false</ServerGarbageCollection>
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
-    <Version>2.4.5</Version>
+    <Version>2.5.0</Version>
     <Product>BClick</Product>
     <Company>Bomboo Galway</Company>
     <Authors>Bomboo Galway</Authors>
