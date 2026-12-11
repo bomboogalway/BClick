@@ -3,7 +3,7 @@
 
 #define MyAppName "BClick"
 #ifndef MyAppVersion
-  #define MyAppVersion "2.5.0"
+  #define MyAppVersion "2.5.1"
 #endif
 #define MyAppPublisher "Bomboo Galway"
 #define MyAppURL "https://bomboogalway.com"
@@ -80,44 +80,7 @@ Filename: "schtasks"; Parameters: "/Delete /TN ""BClick AutoStart"" /F"; Flags: 
 [Code]
 var
   ExistingVersion: String;
-  IsAutoUpgrade: Boolean;
-
-function ParseVersionPart(var S: String): Integer;
-var
-  P: Integer;
-  Part: String;
-begin
-  P := Pos('.', S);
-  if P > 0 then
-  begin
-    Part := Copy(S, 1, P - 1);
-    Delete(S, 1, P);
-  end
-  else
-  begin
-    Part := S;
-    S := '';
-  end;
-  Result := StrToIntDef(Part, 0);
-end;
-
-// Returns >0 if V1 > V2, 0 if equal, <0 if V1 < V2
-function CompareVersions(V1, V2: String): Integer;
-var
-  A, B, I: Integer;
-begin
-  Result := 0;
-  for I := 1 to 4 do
-  begin
-    A := ParseVersionPart(V1);
-    B := ParseVersionPart(V2);
-    if A <> B then
-    begin
-      if A > B then Result := 1 else Result := -1;
-      Exit;
-    end;
-  end;
-end;
+  IsUpdateMode: Boolean;
 
 function GetInstalledVersion(var Ver: String): Boolean;
 var
@@ -135,37 +98,60 @@ end;
 
 function InitializeSetup(): Boolean;
 var
-  Cmp: Integer;
   PromptMsg: String;
 begin
   Result := True;
-  IsAutoUpgrade := False;
+  IsUpdateMode := False;
   ExistingVersion := '';
 
   if GetInstalledVersion(ExistingVersion) then
   begin
-    Cmp := CompareVersions('{#MyAppVersion}', ExistingVersion);
-    if Cmp > 0 then
+    PromptMsg := 'BClick v' + ExistingVersion + ' is already installed on this computer.' + #13#10 + #13#10 +
+                 'Would you like to update it to v{#MyAppVersion}?' + #13#10 +
+                 '(Click Yes to update now, or No to cancel.)';
+
+    if MsgBox(PromptMsg, mbInformation, MB_YESNO or MB_DEFBUTTON1) = IDYES then
     begin
-      // Installer is newer than installed version -> always overwrite automatically
-      IsAutoUpgrade := True;
+      IsUpdateMode := True;
       Result := True;
     end
     else
     begin
-      // Same or older version is being installed -> ask user whether to overwrite or stop
-      if Cmp = 0 then
-        PromptMsg := 'BClick v' + ExistingVersion + ' is already installed on this computer.' + #13#10 + #13#10 +
-                     'Do you want to overwrite the existing installation?' + #13#10 +
-                     'Click Yes to overwrite, or No to stop setup.'
-      else
-        PromptMsg := 'A newer version of BClick (v' + ExistingVersion + ') is already installed on this computer.' + #13#10 + #13#10 +
-                     'Do you want to overwrite it with v{#MyAppVersion}?' + #13#10 +
-                     'Click Yes to overwrite, or No to stop setup.';
-
-      if MsgBox(PromptMsg, mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDNO then
-        Result := False;
+      Result := False;
     end;
+  end;
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := False;
+  // In Update Mode, skip first-time install pages and jump straight to Ready to Update
+  if IsUpdateMode then
+  begin
+    if (PageID = wpWelcome) or (PageID = wpLicense) or (PageID = wpSelectDir) or (PageID = wpSelectTasks) then
+      Result := True;
+  end;
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if not IsUpdateMode then Exit;
+
+  if CurPageID = wpReady then
+  begin
+    WizardForm.PageNameLabel.Caption := 'Ready to Update BClick';
+    WizardForm.PageDescriptionLabel.Caption := 'Setup is ready to update your existing BClick v' + ExistingVersion + ' to v{#MyAppVersion}.';
+    WizardForm.NextButton.Caption := '&Update';
+  end
+  else if CurPageID = wpInstalling then
+  begin
+    WizardForm.PageNameLabel.Caption := 'Updating BClick';
+    WizardForm.PageDescriptionLabel.Caption := 'Please wait while Setup updates BClick to v{#MyAppVersion}...';
+  end
+  else if CurPageID = wpFinished then
+  begin
+    WizardForm.FinishedHeadingLabel.Caption := 'BClick Update Complete';
+    WizardForm.FinishedLabel.Caption := 'BClick has been updated from v' + ExistingVersion + ' to v{#MyAppVersion}. All your settings and pairing configuration have been preserved.' + #13#10 + #13#10 + 'Click Finish to exit.';
   end;
 end;
 
@@ -229,13 +215,13 @@ begin
   else
     ArchText := 'Detected System Architecture:' + NewLine + Space + '32-bit Windows (installing BClick x86)';
 
-  if IsAutoUpgrade then
-    ArchText := ArchText + NewLine + NewLine + 'Upgrade Mode:' + NewLine + Space +
-      'Updating existing BClick v' + ExistingVersion + ' -> v{#MyAppVersion} (automatic overwrite)';
+  if IsUpdateMode then
+    ArchText := 'Action:' + NewLine + Space + 'Update BClick v' + ExistingVersion + ' -> v{#MyAppVersion}' +
+      NewLine + NewLine + ArchText;
 
   Result := ArchText + NewLine + NewLine;
   if MemoDirInfo <> '' then
     Result := Result + MemoDirInfo + NewLine + NewLine;
-  if MemoTasksInfo <> '' then
+  if (not IsUpdateMode) and (MemoTasksInfo <> '') then
     Result := Result + MemoTasksInfo + NewLine;
 end;
